@@ -28,3 +28,8 @@ services:
             $allowedMethods: '%env(json:CORS_ALLOWED_METHODS)%'
             $allowedHeaders: '%env(json:CORS_ALLOWED_HEADERS)%'
             $allowCredentials: '%cors_allow_credentials%'
+
+    App\Service\TheJournalApiService:
+        arguments:
+            $apiUser: '%env(default::THEJOURNAL_API_USER)%'
+            $apiPass: '%env(default::THEJOURNAL_API_PASS)%'
