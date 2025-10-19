@@ -146,7 +146,7 @@ function renderPopularTags(array $tags): void
     $user = getApiAuth()[0];
     $pass = getApiAuth()[1];
 
-    if ($_GET['tag']) {
+    if (!empty($_GET['tag'])) {
 
         $response = $guzzle->get("/v3/sample/tag/{$_GET['tag']}", [
             'auth' => [$user, $pass],
@@ -184,7 +184,7 @@ function renderPopularTags(array $tags): void
 
         echo "</div></div>";
 
-    } elseif ($_GET['id']) {
+    } elseif (!empty($_GET['id'])) {
 
 
         $response = $guzzle->get("/v3/article/{$_GET['id']}", [
@@ -226,8 +226,7 @@ function renderPopularTags(array $tags): void
         echo "</div></div>";
     }
 
-    if ($_GET['id']) {
-
+    if (!empty($_GET['id'])) {
 
         echo "<div class=\"row\">";
 
