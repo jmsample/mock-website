@@ -1,0 +1,13 @@
+version: '3.8'
+
+services:
+  web:
+    build: 
+      context: ./build
+      args:
+        WEB_DOMAIN: ${WEB_DOMAIN:-localhost}
+    image: web-app:latest
+    ports: ["27300:80"]
+    volumes: [".:/var/www:z"]
+    working_dir: /var/www
+    restart: unless-stopped
