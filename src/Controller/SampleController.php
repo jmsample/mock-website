@@ -14,64 +14,42 @@ final class SampleController extends AbstractController
     #[Route('/', name: 'web_home', methods: ['GET'])]
     public function home(): Response
     {
-        // Old-style rendering preserved via output buffering for minimal changes
-        ob_start();
-
         [$user, $pass] = $this->getApiAuth();
 
         $responseBody = $this->httpRequest('GET', '/v3/sample/river/thejournal', [
             'auth_basic' => sprintf('%s:%s', $user, $pass),
         ]);
-
-        $this->renderPageStart('Journal Media Sample');
-
-        echo "<h1>Journal Media Sample Website</h1>";
+        $posts = [];
 
         if ($responseBody !== null) {
             $data = json_decode($responseBody, true);
-
-            echo "<div class=\"row\">";
-            echo "<div class='col-8'><div class=\"list-group\">";
-
-            foreach (($data['response']['articles'] ?? []) as $post) {
-                if (($post['type'] ?? null) !== 'post') {
-                    continue;
-                }
-
-                $this->renderPost($post);
-            }
-
-            echo "</div></div>";
-
-            echo "<div class='col-4'>";
-            $tags = $this->fetchPopularTags();
-            $this->renderPopularTags($tags);
-            echo "</div></div>";
+            $posts = $data['response']['articles'] ?? [];
         }
 
-        $this->renderPageEnd();
+        $tags = $this->fetchPopularTags();
 
-        return new Response(ob_get_clean(), Response::HTTP_OK, ['Content-Type' => 'text/html; charset=UTF-8']);
+        return $this->render('sample/home.html.twig', [
+            'posts' => $posts,
+            'tags' => $tags,
+            'error' => $responseBody === null,
+        ]);
     }
 
     #[Route('/sample/tag/{tag}', name: 'web_tag', methods: ['GET'])]
     public function tag(string $tag): Response
     {
-        ob_start();
-
         [$user, $pass] = $this->getApiAuth();
 
         $responseBody = $this->httpRequest('GET', "/v3/sample/tag/{$tag}", [
             'auth_basic' => sprintf('%s:%s', $user, $pass),
         ]);
+        $posts = [];
 
-        $this->renderPageStart('Journal Media Sample');
-
+        $tagTitle = $tag;
         if ($responseBody !== null) {
             $data = json_decode($responseBody, true);
             $posts = $data['response']['articles'] ?? [];
 
-            $tagTitle = $tag;
             if (!empty($posts[0]['tags'])) {
                 foreach ($posts[0]['tags'] as $t) {
                     if (($t['slug'] ?? null) === $tag) {
@@ -79,143 +57,41 @@ final class SampleController extends AbstractController
                     }
                 }
             }
-
-            echo "<h1>{$tagTitle}</h1>";
-
-            echo "<div class=\"row\">";
-
-            echo "<div class='col-8'><div class=\"list-group\">";
-
-            foreach ($posts as $post) {
-                if (($post['type'] ?? null) !== 'post') {
-                    continue;
-                }
-
-                $this->renderPost($post);
-            }
-
-            echo "</div></div>";
-
-            echo "<div class='col-4'>";
-            $tags = $this->fetchPopularTags();
-            $this->renderPopularTags($tags);
-            echo "</div></div>";
         }
 
-        $this->renderPageEnd();
+        $tags = $this->fetchPopularTags();
 
-        return new Response(ob_get_clean(), Response::HTTP_OK, ['Content-Type' => 'text/html; charset=UTF-8']);
+        return $this->render('sample/tag.html.twig', [
+            'posts' => $posts,
+            'tags' => $tags,
+            'tagTitle' => $tagTitle,
+            'error' => $responseBody === null,
+        ]);
     }
 
     #[Route('/sample/{id}', name: 'web_article', methods: ['GET'], requirements: ['id' => '\\d+'])]
     public function article(int $id): Response
     {
-        ob_start();
-
         [$user, $pass] = $this->getApiAuth();
 
         $responseBody = $this->httpRequest('GET', "/v3/article/{$id}", [
             'auth_basic' => sprintf('%s:%s', $user, $pass),
         ]);
-
-        $this->renderPageStart('Journal Media Sample');
+        $post = null;
 
         if ($responseBody !== null) {
             $data = json_decode($responseBody, true);
             $pageItems = $data['response']['page_items'] ?? [];
             $post = $pageItems[0] ?? null;
-
-            if ($post) {
-                echo "<h1>" . ($post['title'] ?? '') . "</h1>";
-                echo "<div class=\"row\">";
-
-                echo "<div class='col-8'>";
-                if (!empty($post['primary_image'])) {
-                    $img = $post['primary_image'];
-                    $src = sprintf(
-                        'https://img2.thejournal.ie/%s/%s/river?version=%s&width=600',
-                        $img['object_type'] ?? '',
-                        $img['object_id'] ?? '',
-                        $img['version'] ?? ''
-                    );
-                    echo "<img src=\"{$src}\" class='mx-auto d-block' style='padding-bottom: 2rem;'>";
-                }
-
-                echo $post['content'] ?? '';
-                echo "</div>";
-
-                echo "<div class='col-4'>";
-                $tags = $this->fetchPopularTags();
-                $this->renderPopularTags($tags);
-                echo "</div></div>";
-            }
         }
 
-        $this->renderPageEnd();
+        $tags = $this->fetchPopularTags();
 
-        return new Response(ob_get_clean(), Response::HTTP_OK, ['Content-Type' => 'text/html; charset=UTF-8']);
-    }
-
-    // --- Helpers ported from old script ---
-    private function renderPost(array $post): void
-    {
-        $postImage = $post['primary_image'] ?? [];
-        $postImageSrc = sprintf(
-            'https://img2.thejournal.ie/%s/%s/square?version=%s&width=160',
-            $postImage['object_type'] ?? '',
-            $postImage['object_id'] ?? '',
-            $postImage['version'] ?? ''
-        );
-        $postDate = isset($post['date']) ? date("H:i, d M Y", strtotime((string)$post['date'])) : '';
-
-        echo <<<HTML
-            <a href="/sample/{$post['id']}" class="list-group-item list-group-item-action">
-                <img src="{$postImageSrc}" class="rounded float-start" style="margin-right: 2rem;">
-                <h5>{$post['title']}</h5>
-                <p>{$post['excerpt']}</p>
-                <p><small>Published {$postDate}</small></p>
-            </a>
-        HTML;
-    }
-
-    private function renderAlert(): void
-    {
-        echo <<<HTML
-            <div class="alert alert-danger fade show" role="alert">
-                An error occurred while fetching data from the API. Please try again later.
-            </div>
-        HTML;
-    }
-
-    private function renderPageStart(string $title): void
-    {
-        echo <<<HTML
-            <!doctype html>
-            <html lang="en">
-            <head>
-                <meta charset="utf-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>{$title}</title>
-
-                <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
-                integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
-                crossorigin="anonymous" rel="stylesheet" >
-            </head>
-            <body>
-            <div class="container" style="padding: 1rem 0 3rem;">
-        HTML;
-    }
-
-    private function renderPageEnd(): void
-    {
-        echo <<<HTML
-            </div>
-            <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
-                integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
-                crossorigin="anonymous"></script>
-            </body>
-            </html>
-        HTML;
+        return $this->render('sample/article.html.twig', [
+            'post' => $post,
+            'tags' => $tags,
+            'error' => $responseBody === null,
+        ]);
     }
 
     private function httpRequest(string $method, string $uri, array $options = []): ?string
@@ -324,19 +200,5 @@ final class SampleController extends AbstractController
         }
 
         return $tags;
-    }
-
-    private function renderPopularTags(array $tags): void
-    {
-        echo "<h2>Popular Tags</h2>";
-        echo "<div class=\"list-group\">";
-
-        foreach ($tags as $tag) {
-            echo <<<HTML
-                <a href="/sample/tag/{$tag['slug']}" class="list-group-item list-group-item-action">{$tag['name']}</a>
-            HTML;
-        }
-
-        echo "</div>";
     }
 }
