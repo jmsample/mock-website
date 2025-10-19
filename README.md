@@ -18,5 +18,15 @@
 ```bash
 export WEB_DOMAIN=www.example.com
 docker compose up -d --build
-docker compose exec app composer install --no-dev
+cp .env.example .env # configure env variables
+docker compose exec web composer install --no-dev
+```
+
+## Testing
+
+Run tests (inside container or with local PHP 8.4 + extensions):
+
+```bash
+docker compose exec web composer install
+docker compose exec web /vendor/bin/phpunit
 ```
