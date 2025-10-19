@@ -39,8 +39,42 @@ function fetchLivePopularTags(): array
 
 function getGuzzle(): \GuzzleHttp\Client
 {
+    $stack = \GuzzleHttp\HandlerStack::create();
+
+    $stack->push(\GuzzleHttp\Middleware::retry(function ($retries, $request, $response = null, $exception = null) {
+        if ($retries >= 1) {
+            return false; // only retry once
+        }
+
+        $logMessage = sprintf('[Retry %d] 429 received for %s %s; retrying after 5s',
+            $retries + 1,
+            $request->getMethod(),
+            (string) $request->getUri()
+        );
+
+        if ($response && $response->getStatusCode() === 429) {
+            error_log($logMessage);
+
+            return true;
+        }
+
+        if ($exception instanceof \GuzzleHttp\Exception\RequestException) {
+            $resp = $exception->getResponse();
+            if ($resp && $resp->getStatusCode() === 429) {
+                error_log($logMessage);
+
+                return true;
+            }
+        }
+
+        return false;
+    }, function ($retries, $response = null) {
+        return 5000; // 5 seconds
+    }));
+
     return new \GuzzleHttp\Client([
         'base_uri' => "https://api.thejournal.ie",
+        'handler'  => $stack,
     ]);
 }
 
