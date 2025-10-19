@@ -11,3 +11,10 @@ services:
     volumes: [".:/var/www:z"]
     working_dir: /var/www
     restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_started
+
+  redis:
+    image: redis:7.0-alpine
+    restart: unless-stopped

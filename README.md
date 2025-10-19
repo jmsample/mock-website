@@ -8,7 +8,7 @@
 
 `Services` list:
 
-* `app` – PHP 7.2 FPM + Nginx (port 27300 -> 80)
+* `web` – PHP 8.4 FPM + Nginx (port 27300 -> 80)
 * `redis` – Redis 7 (api/system cache)
 
 ## Setting up environment

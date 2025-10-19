@@ -1,8 +1,12 @@
-FROM redhat/ubi8:8.6
+FROM redhat/ubi9:9.6
 
 LABEL maintainer="Andre Breier <andre@breier.ie>" version="1.0"
 
-RUN dnf install -y php-cli php-fpm php-pecl-zip php-json php-xml nginx && dnf upgrade -y
+RUN dnf install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
+RUN dnf install -y https://rpms.remirepo.net/enterprise/remi-release-9.rpm
+RUN dnf module reset -y php && dnf module install -y php:remi-8.4 \
+    && dnf install -y php-gd php-mysqlnd php-pecl-zip php-pecl-redis6 composer nginx \
+    && dnf upgrade -y
 
 ADD entrypoint.sh /usr/sbin/entrypoint.sh
 ADD fpm-status.conf /etc/nginx/conf.d/fpm-status.conf
@@ -28,13 +32,10 @@ RUN useradd -s /bin/bash -d /home/web_user -g users -G nginx -m web_user \
     && sed -i 's/^;listen.mode = 0660/listen.mode = 0660/' /etc/php-fpm.d/www.conf \
     && sed -i 's/^listen.acl_users =/;listen.acl_users =/' /etc/php-fpm.d/www.conf \
     && sed -i 's/apache/nginx/' /etc/php-fpm.d/www.conf \
+    && echo 'session.save_handler = redis' >> /etc/php.d/50-redis.ini \
+    && echo 'session.save_path = /var/lib/php/sessions' >> /etc/php.d/50-redis.ini \
     && chmod +x /usr/sbin/entrypoint.sh \
     && mkdir -p /run/php-fpm
-
-RUN php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');" \
-    && php -r "if (hash_file('sha384', 'composer-setup.php') === 'ed0feb545ba87161262f2d45a633e34f591ebb3381f2e0063c345ebea4d228dd0043083717770234ec00c5a9f9593792') { echo 'Installer verified'.PHP_EOL; } else { echo 'Installer corrupt'.PHP_EOL; unlink('composer-setup.php'); exit(1); }"
-RUN php composer-setup.php --install-dir=/usr/bin --filename=composer \
-    && php -r "unlink('composer-setup.php');"
 
 ENTRYPOINT [ "/usr/sbin/entrypoint.sh" ]
 

@@ -1,6 +1,6 @@
-# Redhat Universal Base Image 8 - PHP 7.2
+# Redhat Universal Base Image 9 - PHP 8.4
 
-PHP 7.2 is the stable version used by this project.
+PHP 8.4 is the latest stable version as of writing this file.
 
 ## Extra Packages
 
