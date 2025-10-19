@@ -17,6 +17,28 @@ function renderPost(array $post): void
     <?php
 }
 
+function renderAlert(): void
+{
+    echo <<<HTML
+        <div class="alert alert-danger fade show" role="alert">
+            An error occurred while fetching data from the API. Please try again later.
+        </div>
+HTML;
+}
+
+function httpRequest($guzzle, string $method, string $uri, array $options = [])
+{
+    try {
+        return $guzzle->request($method, $uri, $options);
+    } catch (\Throwable $e) {
+        error_log(sprintf('%s %s failed: %s', strtoupper($method), $uri, $e->getMessage()));
+
+        renderAlert();
+
+        return null;
+    }
+}
+
 function fetchPopularTags(): array
 {
     if (POPULAR_TAGS_LIVE) {
@@ -30,9 +52,13 @@ function fetchLivePopularTags(): array
 {
     $guzzle = getGuzzle();
 
-    $response = $guzzle->get("/v3/sample/popular-tags", [
+    $response = httpRequest($guzzle, 'GET', "/v3/sample/popular-tags", [
         'auth' => getApiAuth(),
     ]);
+
+    if ($response === null) {
+        return fetchHardcodedPopularTags();
+    }
 
     return json_decode($response->getBody()->getContents(), true)['response']['tags'];
 }
@@ -148,85 +174,91 @@ function renderPopularTags(array $tags): void
 
     if (!empty($_GET['tag'])) {
 
-        $response = $guzzle->get("/v3/sample/tag/{$_GET['tag']}", [
+        $response = httpRequest($guzzle, 'GET', "/v3/sample/tag/{$_GET['tag']}", [
             'auth' => [$user, $pass],
         ]);
 
-        $posts = json_decode($response->getBody()->getContents(), true)['response']['articles'];
+        if ($response) {
+            $posts = json_decode($response->getBody()->getContents(), true)['response']['articles'];
 
-        foreach ($posts[0]['tags'] as $tag) {
-            if ($tag['slug'] === $_GET['tag']) {
-                $tagTitle = $tag['name'];
-            }
-        }
-
-        echo "<h1>{$tagTitle}</h1>";
-
-        echo "<div class=\"row\">";
-
-        echo "<div class='col-8'><div class=\"list-group\">";
-
-        foreach ($posts as $post) {
-            if ($post['type'] !== "post") {
-                continue;
+            foreach ($posts[0]['tags'] as $tag) {
+                if ($tag['slug'] === $_GET['tag']) {
+                    $tagTitle = $tag['name'];
+                }
             }
 
-            renderPost($post);
+            echo "<h1>{$tagTitle}</h1>";
+
+            echo "<div class=\"row\">";
+
+            echo "<div class='col-8'><div class=\"list-group\">";
+
+            foreach ($posts as $post) {
+                if ($post['type'] !== "post") {
+                    continue;
+                }
+
+                renderPost($post);
+            }
+
+            echo "</div></div>";
+
+            echo "<div class='col-4'>";
+
+            $tags = fetchPopularTags();
+
+            renderPopularTags($tags);
+
+            echo "</div></div>";
         }
-
-        echo "</div></div>";
-
-        echo "<div class='col-4'>";
-
-        $tags = fetchPopularTags();
-
-        renderPopularTags($tags);
-
-        echo "</div></div>";
 
     } elseif (!empty($_GET['id'])) {
 
 
-        $response = $guzzle->get("/v3/article/{$_GET['id']}", [
+        $response = httpRequest($guzzle, 'GET', "/v3/article/{$_GET['id']}", [
             'auth' => [$user, $pass],
         ]);
 
-        echo "<h1>" . json_decode($response->getBody()->getContents(), true)['response']['page_items'][0]['title'] . "</h1>";
+        if ($response) {
+            echo "<h1>" . json_decode($response->getBody()->getContents(), true)['response']['page_items'][0]['title'] . "</h1>";
 
-        echo "<div class=\"row\">";
+            echo "<div class=\"row\">";
+        }
 
     } else {
 
         echo "<h1>Journal Media Sample Website</h1>";
 
-        $response = $guzzle->get("/v3/sample/river/thejournal", [
+        $response = httpRequest($guzzle, 'GET', "/v3/sample/river/thejournal", [
             'auth' => [$user, $pass],
         ]);
 
-        echo "<div class=\"row\">";
+        if ($response) {
+            echo "<div class=\"row\">";
 
-        echo "<div class='col-8'><div class=\"list-group\">";
+            echo "<div class='col-8'><div class=\"list-group\">";
 
-        foreach (json_decode($response->getBody()->getContents(), true)['response']['articles'] as $post) {
-            if ($post['type'] !== "post") {
-                continue;
+            foreach (json_decode($response->getBody()->getContents(), true)['response']['articles'] as $post) {
+                if ($post['type'] !== "post") {
+                    continue;
+                }
+
+                renderPost($post);
             }
 
-            renderPost($post);
+            echo "</div></div>";
+
+            echo "<div class='col-4'>";
+
+            $tags = fetchPopularTags();
+
+            renderPopularTags($tags);
+
+            echo "</div></div>";
         }
-
-        echo "</div></div>";
-
-        echo "<div class='col-4'>";
-
-        $tags = fetchPopularTags();
-
-        renderPopularTags($tags);
-
-        echo "</div></div>";
     }
 
-    if (!empty($_GET['id'])) {
+    if (!empty($_GET['id']) && !empty($response)) {
 
         echo "<div class=\"row\">";
 
