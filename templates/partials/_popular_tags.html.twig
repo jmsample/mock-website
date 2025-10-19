@@ -1,0 +1,6 @@
+<h2>Popular Tags</h2>
+<div class="list-group">
+    {% for tag in tags %}
+        <a href="/sample/tag/{{ tag.slug }}" class="list-group-item list-group-item-action">{{ tag.name }}</a>
+    {% endfor %}
+</div>

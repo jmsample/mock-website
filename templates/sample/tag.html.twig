@@ -1,0 +1,24 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ tagTitle }} - Journal Media Sample{% endblock %}
+
+{% block body %}
+{% if error %}
+    {% include 'partials/_alert.html.twig' %}
+{% endif %}
+<h1>{{ tagTitle }}</h1>
+<div class="row">
+    <div class="col-8">
+        <div class="list-group">
+            {% for post in posts %}
+                {% if post.type == 'post' %}
+                    {% include 'partials/_post_item.html.twig' with { post: post } %}
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+    <div class="col-4">
+        {% include 'partials/_popular_tags.html.twig' with { tags: tags } %}
+    </div>
+</div>
+{% endblock %}

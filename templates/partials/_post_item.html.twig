@@ -1,0 +1,9 @@
+{% set postImage = post.primary_image ?? {} %}
+{% set postImageSrc = 'https://img2.thejournal.ie/' ~ (postImage.object_type|default('')) ~ '/' ~ (postImage.object_id|default('')) ~ '/square?version=' ~ (postImage.version|default('')) ~ '&width=160' %}
+{% set postDate = post.date is defined and post.date ? post.date|date('H:i, d M Y') : '' %}
+<a href="/sample/{{ post.id }}" class="list-group-item list-group-item-action">
+    <img src="{{ postImageSrc }}" class="rounded float-start" style="margin-right: 2rem;">
+    <h5>{{ post.title }}</h5>
+    <p>{{ post.excerpt|raw }}</p>
+    <p><small>Published {{ postDate }}</small></p>
+</a>
