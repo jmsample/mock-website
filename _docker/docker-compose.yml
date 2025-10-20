@@ -2,6 +2,9 @@ services:
 
   php:
     build: ./php-fpm
+    environment:
+      API_USER: ""
+      API_PASS: ""
     volumes:
       - ../_src:/var/www
 

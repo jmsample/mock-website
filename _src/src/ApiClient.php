@@ -17,7 +17,11 @@ class ApiClient
     public function __construct()
     {
         $this->client = new Client(['base_uri' => 'https://api.thejournal.ie']);
-        $this->auth = ['sample', 'eferw5wr335£65'];
+        
+        $user = getenv('API_USER');
+        $pass = getenv('API_PASS');
+
+        $this->auth = [$user, $pass];
     }
 
     private function makeRequest($method, $uri)
