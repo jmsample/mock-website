@@ -1,0 +1,14 @@
+services:
+
+  php:
+    build: ./php-fpm
+    volumes:
+      - ../_src/public:/var/www/public
+
+  nginx:
+    image: nginx:stable-alpine
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
+      - ../_src/public:/var/www/public
+    ports:
+      - "80:80"
