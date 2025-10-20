@@ -1,6 +1,13 @@
 {
-  "require": {
-    "php": ">=7.1",
-    "guzzlehttp/guzzle": "6.5.8"
-  }
+    "name": "journal-media/josedanielfuentesmata",
+    "description": "Refactored version of the Journal Media sample website.",
+    "require": {
+        "php": ">=7.1",
+        "guzzlehttp/guzzle": "^6.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    }
 }

@@ -1,225 +1,63 @@
-<?php
+<?php 
 
-require_once __DIR__ . "/../vendor/autoload.php";
+require_once __DIR__ . '/../vendor/autoload.php';
 
-define('POPULAR_TAGS_LIVE', false);
+use App\ApiClient;
 
-function renderPost(array $post): void
-{
-    ?>
+$apiClient = new ApiClient();
+$error = null;
+$pageTitle = 'Journal Media Sample';
+$pageData = [];
 
-    <a href="/sample/<?=$post['id']?>" class="list-group-item list-group-item-action">
-        <img src="https://img2.thejournal.ie/<?=$post['primary_image']['object_type']?>/<?=$post['primary_image']['object_id']?>/square?version=<?=$post['primary_image']['version']?>&width=160" class="rounded float-start" style="margin-right: 2rem;">
-        <h5><?=$post['title']?></h5>
-        <p><?=$post['excerpt']?></p>
-        <p><small>Published <?=date("H:i, d M Y", strtotime($post['date']))?></small></p>
-    </a>
-    <?php
-}
+// Simple routing URI based
+$requestUri = strtok($_SERVER["REQUEST_URI"], '?');
+$route = trim($requestUri, '/'); 
 
-function fetchPopularTags(): array
-{
-    if (POPULAR_TAGS_LIVE) {
-        return fetchLivePopularTags();
-    } else {
-        return fetchHardcodedPopularTags();
-    }
-}
+try {
+    switch (true) {
 
-function fetchLivePopularTags(): array
-{
-    $guzzle = getGuzzle();
+        // Article
 
-    $response = $guzzle->get("/v3/sample/popular-tags", [
-        'auth' => getApiAuth(),
-    ]);
+        case (preg_match('/^article\/(\d+)$/', $route, $matches)):
+            $articleId = $matches[1];
+            $pageData['article'] = $apiClient->getArticleById($articleId);
+            $pageTitle = $pageData['article']['title'] ?? 'Article';
+            $view = 'article.php';
+            break;
 
-    return json_decode($response->getBody()->getContents(), true)['response']['tags'];
-}
+        // Tag
 
-function getGuzzle(): \GuzzleHttp\Client
-{
-    return new \GuzzleHttp\Client([
-        'base_uri' => "https://api.thejournal.ie",
-    ]);
-}
+        case (preg_match('/^tag\/([a-z0-9\-]+)$/', $route, $matches)):
+            $tagSlug = $matches[1];
+            $result = $apiClient->getArticlesByTag($tagSlug);
+            $pageData['articles'] = $result['articles'];
+            $pageTitle = $result['tagTitle'];
+            $view = 'home.php';
+            break;
 
-function getApiAuth(): array
-{
-    return ["sample", "eferw5wr335£65"];
-}
+        // Home
 
-function fetchHardcodedPopularTags(): array
-{
-    $tagsConfig = [
-        'aras25' => "aras25",
-        'dail-eireann' => "Dáil Éireann",
-        'donald-trump' => "Donald Trump",
-        'palestine-action' => "Palestine Action",
-    ];
+        case ($route === ''):
+            $pageData['articles'] = $apiClient->getArticlesByPublication('thejournal');
+            $view = 'home.php';
+            break;
 
-    $tags = [];
+        // 404
 
-    foreach ($tagsConfig as $tagSlug => $tagName) {
-        $tags[] = [
-            'name' => $tagName,
-            'slug' => $tagSlug,
-            'description' => "",
-            'count' => "0",
-        ];
+        default:
+            http_response_code(404);
+            throw new Exception("Page not found.");
+            break;
     }
 
-    return $tags;
+} catch (Exception $e) {
+    // Error handler
+    $error = $e->getMessage();
+    $view = 'partials/error.php';
 }
 
-function renderPopularTags(array $tags): void
-{
-    echo "<h2>Popular Tags</h2>";
+// Cargar plantillas
+require_once __DIR__ . '/../templates/partials/header.php';
+require_once __DIR__ . '/../templates/' . $view;
+require_once __DIR__ . '/../templates/partials/footer.php';
 
-    echo "<div class=\"list-group\">";
-
-    foreach ($tags as $tag) {
-
-        ?>
-
-        <a href="/sample/tag/<?=$tag['slug']?>" class="list-group-item list-group-item-action"><?=$tag['name']?></a>
-
-        <?php
-    }
-
-    echo "</div>";
-
-}
-
-?>
-
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Journal Media Sample</title>
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-</head>
-<body>
-<div class="container" style="padding: 1rem 0 3rem;">
-
-    <?php
-
-    $guzzle = getGuzzle();
-
-    $user = getApiAuth()[0];
-    $pass = getApiAuth()[1];
-
-    if ($_GET['tag']) {
-
-        $response = $guzzle->get("/v3/sample/tag/{$_GET['tag']}", [
-            'auth' => [$user, $pass],
-        ]);
-
-        $posts = json_decode($response->getBody()->getContents(), true)['response']['articles'];
-
-        foreach ($posts[0]['tags'] as $tag) {
-            if ($tag['slug'] === $_GET['tag']) {
-                $tagTitle = $tag['name'];
-            }
-        }
-
-        echo "<h1>{$tagTitle}</h1>";
-
-        echo "<div class=\"row\">";
-
-        echo "<div class='col-8'><div class=\"list-group\">";
-
-        foreach ($posts as $post) {
-            if ($post['type'] !== "post") {
-                continue;
-            }
-
-            renderPost($post);
-        }
-
-        echo "</div></div>";
-
-        echo "<div class='col-4'>";
-
-        $tags = fetchPopularTags();
-
-        renderPopularTags($tags);
-
-        echo "</div></div>";
-
-    } elseif ($_GET['id']) {
-
-
-        $response = $guzzle->get("/v3/article/{$_GET['id']}", [
-            'auth' => [$user, $pass],
-        ]);
-
-        echo "<h1>" . json_decode($response->getBody()->getContents(), true)['response']['page_items'][0]['title'] . "</h1>";
-
-        echo "<div class=\"row\">";
-
-    } else {
-
-        echo "<h1>Journal Media Sample Website</h1>";
-
-        $response = $guzzle->get("/v3/sample/river/thejournal", [
-            'auth' => [$user, $pass],
-        ]);
-
-        echo "<div class=\"row\">";
-
-        echo "<div class='col-8'><div class=\"list-group\">";
-
-        foreach (json_decode($response->getBody()->getContents(), true)['response']['articles'] as $post) {
-            if ($post['type'] !== "post") {
-                continue;
-            }
-
-            renderPost($post);
-        }
-
-        echo "</div></div>";
-
-        echo "<div class='col-4'>";
-
-        $tags = fetchPopularTags();
-
-        renderPopularTags($tags);
-
-        echo "</div></div>";
-    }
-
-    if ($_GET['id']) {
-
-
-        echo "<div class=\"row\">";
-
-        echo "<div class='col-8'>";
-
-        $response->getBody()->rewind();
-
-        $post = json_decode($response->getBody()->getContents(), true)['response']['page_items'][0];
-
-        echo "<img src=\"https://img2.thejournal.ie/{$post['primary_image']['object_type']}/{$post['primary_image']['object_id']}/river?version={$post['primary_image']['version']}&width=600\" class='mx-auto d-block' style='padding-bottom: 2rem;'>";
-
-        echo $post['content'];
-
-        echo "</div>";
-        echo "<div class='col-4'>";
-
-        $tags = fetchPopularTags();
-
-        renderPopularTags($tags);
-
-        echo "</div></div>";
-
-    }
-
-    ?>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
-</body>
-</html>
